@@ -3,7 +3,10 @@
 - **তারিখ:** 2026-12-03
 - **অ্যাপের নাম:** **ইশান তুমি কট** (অপরিবর্তিত) — প্যাকেজ একই (`com.nijer.applocker`)।
 - **সংস্করণ:** versionCode 3, versionName "1.2"
-- **অবস্থা:** ⏳ **(build চলছে — নিচে run নম্বর + APK তথ্য বসবে)**
+- **অবস্থা:** ✅ **কম্পাইল সফল — APK তৈরি ও যাচাই করা হয়েছে।**
+- **APK (যাচাই করা):** `~/workspace/app-locker/app-debug.apk` — 58,638,507 bytes (~55.9 MB), SHA-256 `436672af5009499616d35911acdf32f247f6822980a107af7cbfe9199b340d36`
+- **Release:** https://github.com/azimzubidul-sketch/app-locker/releases/tag/v0.1.2-debug
+- **যাচাই:** `file` → Android package (APK); ZIP integrity OK; binary manifest-এ package `com.nijer.applocker`, `LockerAccessibilityService` + `BIND_ACCESSIBILITY_SERVICE`, LockActivity + MainActivity + Device Admin receiver আছে; `LockerForegroundService` / `BootReceiver` / `FOREGROUND_SERVICE` কোথাও নেই (manifest ও dex — 9টি dex ফাইল)।
 
 ## v1.1-এর পর ফোনে যা দেখা গেল
 
@@ -34,7 +37,7 @@
 
 ## v1.2 Actions build-এর ইতিহাস
 
-- **Run — (pending)**
+- **Run 47111215971 (✅ সফল, প্রথম চেষ্টাতেই):** `assembleDebug` সফল, artifact "apk" থেকে APK ডাউনলোড ও যাচাই করা হয়েছে। Release v0.1.2-debug তৈরি। Static check-এও সব পাস (brace/paren balance, internal import, resource, Manifest-কম্পোনেন্ট, DiagCard call-site)।
 
 ---
 
