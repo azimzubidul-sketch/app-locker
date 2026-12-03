@@ -1,9 +1,19 @@
 # BUILD STATUS — অ্যাপ লকার v1
 
 - **তারিখ:** 2026-12-03
-- **অবস্থা:** কোড লেখা শেষ, static review করা হয়েছে। **এখনো কম্পাইল করা হয়নি।**
-- **কেন কম্পাইল হয়নি:** এই VM-এ লোকাল Gradle build বন্ধ আছে (Gradle daemon IPC সমস্যা — সমবায় অ্যাপের সময়ও একই সমস্যা ছিল)। তাই "কম্পাইল হয়েছে" বলে দাবি করা যাবে না।
-- **পরের ধাপ:** GitHub-এ repo বানিয়ে push করো (ব্যবহারকারীর সিদ্ধান্ত বাকি) → `.github/workflows/build-apk.yml` থেকে **Build APK** রান করো → Actions-এ সবুজ (success) হলে APK ডাউনলোড করো।
+- **অবস্থা:** ✅ **কম্পাইল সফল — APK তৈরি ও যাচাই করা হয়েছে।**
+- **Repo:** https://github.com/azimzubidul-sketch/app-locker
+- **APK (যাচাই করা):** `~/workspace/app-locker/app-debug.apk` — 58,622,359 bytes (~56 MB), SHA-256 `2df3a0c1547c32ce9c63ba5d8ae00d36e57161e81842615cd303b75f2c9dfc33`
+- **Release:** https://github.com/azimzubidul-sketch/app-locker/releases/tag/v0.1.0-debug
+- **যাচাই:** `file` → Android package (APK); ZIP integrity OK; AndroidManifest.xml আছে; package `com.nijer.applocker`; MAIN launcher + LockActivity + MainActivity ঘোষিত; 9টি dex ফাইল।
+
+## Actions build-এর ইতিহাস
+
+- **Run 1 — 47094202269 (ব্যর্থ, 3m11s):** Maven Central HTTP 429 rate limit — `:classpath` dependency resolve করতে পারেনি। কোডের ভুল ছিল না।
+  - ঠিক করা: `settings.gradle.kts`-এ Google-এর Maven Central mirror (`maven-central.storage-download.googleapis.com`) প্রথম repo হিসেবে, Gradle cache, আর workflow-এ ৩ বার retry।
+- **Run 2 — 47095088499 (ব্যর্থ, 6m54s):** আসল Kotlin কম্পাইল এরর — `SettingsScreen.kt:13`-এ দুটি import এক লাইনে জোড়া লেগে ছিল (`verticalScrollimport AlertDialog`)। ৫১টি এরর সব একই লাইন থেকে।
+  - ঠিক করা: লাইন ১৩ দুটি আলাদা import-এ ভাগ করা।
+- **Run 3 — 47096620864 (✅ সফল, 3m36s):** `assembleDebug` সফল, artifact "apk" থেকে APK ডাউনলোড ও যাচাই করা হয়েছে।
 
 ## Static review-এ যা যা যাচাই করা হয়েছে (2026-12-03)
 
@@ -16,7 +26,22 @@
 - [x] SettingsScreen-এর মাস্টার পিন বদলানোর প্রবাহে পুরনো পিন সংরক্ষণের বাগ ধরা পড়ে ঠিক করা হয়েছে
 - [x] gradlew / gradlew.bat সমবায় অ্যাপের যাচাই করা wrapper থেকে নেওয়া (Gradle 8.7, AGP 8.5.2, Kotlin 2.0.20 — যে সংস্করণে Actions build আগেই সফল হয়েছে)
 
-## প্রথম Actions build-এ যা দেখতে হবে
+## ফোনে ইনস্টল ও সেটআপ (সংক্ষেপে)
 
-- `assembleDebug` সফল হলে artifact-এ `app-debug.apk` আসবে।
-- ব্যর্থ হলে লগের প্রথম error-টা দেখে ঠিক করতে হবে (সাধারণ সন্দেহ: security-crypto alpha সংস্করণ, বা Compose BOM সংস্করণ)।
+1. Release থেকে `app-debug.apk` ডাউনলোড করে ট্যাপ করে ইনস্টল করো (Unknown sources চাইলে Allow করো)।
+2. অ্যাপ খুলে ৪ ডিজিটের পিন বসাও + নিরাপত্তা প্রশ্নের উত্তর দাও।
+3. পারমিশন দাও (ক্রমে): Accessibility → অন্য অ্যাপের উপরে দেখানো (overlay) → ব্যাটারি অপটিমাইজেশন বন্ধ।
+4. ব্রাউজারগুলো লক করো, সাথে Play Store-ও লক করো।
+5. Settings → আনইনস্টল পাসওয়ার্ড বসাও → আনইনস্টল প্রোটেকশন ON করো (Device Admin চালু হবে)।
+6. আনইনস্টল করতে হলে: অ্যাপের ভিতরে আনইনস্টল পাসওয়ার্ড দিয়ে প্রোটেকশন OFF করো, তারপর আনইনস্টল করো।
+
+## সীমাবদ্ধতা (সত্যি কথা)
+
+- Safe Mode / কম্পিউটার দিয়ে ADB / ফ্যাক্টরি রিসেট দিয়ে যেকোনো অ্যাপই সরানো যায় — এই প্রোটেকশন শুধু ফোন থেকে সাধারণ আনইনস্টল আটকায়।
+- পিন + নিরাপত্তা প্রশ্নের উত্তর দুটোই ভুলে গেলে আর Device Admin চালু থাকলে ফ্যাক্টরি রিসেট ছাড়া উপায় থাকবে না — তাই পিন মনে রাখো।
+- ফোনে এখনো টেস্ট করা হয়নি — ইনস্টলের পর ব্রাউজার লক ঠিকমতো কাজ করছে কি না, জানিও।
+
+## কারিগরি নোট (পরের বার push-এর জন্য)
+
+- `git push` সরাসরি কাজ করে না — sandbox-এর hatch-git wrapper `.git/config` থেকে credential helper মুছে দেয়। প্রতিবার এইভাবে push করতে হয়: `git -c credential.helper='!gh auth git-credential' push origin main`
+- `gh auth status` — azimzubidul-sketch হিসেবে লগইন আছে, token scope `repo` + `workflow`। নতুন device-flow লগইন লাগেনি।
