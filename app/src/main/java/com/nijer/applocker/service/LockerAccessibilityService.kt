@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 import com.nijer.applocker.LockActivity
+import com.nijer.applocker.data.DiagStore
 import com.nijer.applocker.data.LockManager
 import com.nijer.applocker.data.PinStore
 
@@ -15,14 +16,22 @@ import com.nijer.applocker.data.PinStore
 class LockerAccessibilityService : AccessibilityService() {
 
     private lateinit var pinStore: PinStore
+    private lateinit var diagStore: DiagStore
 
     override fun onCreate() {
         super.onCreate()
         pinStore = PinStore(applicationContext)
+        diagStore = DiagStore(applicationContext)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // ডায়াগনস্টিক হার্টবিট: সার্ভিস যে আসলেই যুক্ত হয়েছে তার প্রমাণ।
+        try {
+            diagStore.recordConnected()
+        } catch (e: Exception) {
+            // ডায়াগনস্টিক লেখা কখনোই সার্ভিসকে থামাবে না।
+        }
         // লকার যাতে ব্যাকগ্রাউন্ডে মরে না যায়, foreground service চালু রাখা।
         try {
             startForegroundService(Intent(this, LockerForegroundService::class.java))
@@ -34,6 +43,15 @@ class LockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        // ডায়াগনস্টিক: প্রতিটা ইভেন্ট লক/ফিল্টার করার আগেই গোনা হয় —
+        // এতে বোঝা যায় সার্ভিস ইভেন্ট পাচ্ছে কি না।
+        try {
+            if (::diagStore.isInitialized) {
+                diagStore.recordEvent(event.packageName?.toString() ?: "?")
+            }
+        } catch (e: Exception) {
+            // ডায়াগনস্টিক লেখা কখনোই লককে থামাবে না।
+        }
         if (!::pinStore.isInitialized) return
         if (!pinStore.isSetupDone) return
         if (LockManager.lockScreenShowing) return

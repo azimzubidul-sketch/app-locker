@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">অ্যাপ লকার</string>
+    <string name="app_name">ইশান তুমি কট</string>
     <string name="accessibility_service_description">কোন অ্যাপ খোলা হচ্ছে তা দেখে লক করা অ্যাপে পিন চাওয়া হয়। আপনার কোনো তথ্য সংগ্রহ করা হয় না।</string>
     <string name="locker_notification_channel">অ্যাপ লকার চলছে</string>
     <string name="locker_notification_text">লক করা অ্যাপগুলো সুরক্ষিত আছে</string>

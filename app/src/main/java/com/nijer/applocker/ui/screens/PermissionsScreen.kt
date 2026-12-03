@@ -33,7 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.nijer.applocker.LockActivity
 import com.nijer.applocker.admin.AdminHelper
+import com.nijer.applocker.data.DiagStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * পারমিশন গাইড: লকার ঠিকমতো কাজ করতে যে ৪টি অনুমতি লাগে, প্রতিটার
@@ -61,6 +66,12 @@ fun PermissionsScreen(onBack: () -> Unit) {
     val batteryOk = remember(tick) { isIgnoringBatteryOptimizations(context) }
     val adminOn = remember(tick) { AdminHelper.isAdminActive(context) }
 
+    // ডায়াগনস্টিক হার্টবিট (সার্ভিস চালু হলে/ইভেন্ট এলে লেখা হয়)।
+    val diagConnectedAt = remember(tick) { DiagStore(context).connectedAt }
+    val diagLastEventAt = remember(tick) { DiagStore(context).lastEventAt }
+    val diagEventCount = remember(tick) { DiagStore(context).eventCount }
+    val diagLastPackage = remember(tick) { DiagStore(context).lastPackage }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())
     ) {
@@ -79,6 +90,21 @@ fun PermissionsScreen(onBack: () -> Unit) {
             buttonText = "Accessibility খোলো",
             onClick = {
                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        )
+        DiagCard(
+            connectedAt = diagConnectedAt,
+            lastEventAt = diagLastEventAt,
+            eventCount = diagEventCount,
+            lastPackage = diagLastPackage,
+            onTestPinScreen = {
+                // শুধু পরীক্ষা: Chrome-এর জন্য পিন স্ক্রিন খোলা হয়।
+                // সঠিক পিন দিলে Chrome ৬০ সেকেন্ডের জন্য আনলক হবে — ক্ষতি নেই।
+                val intent = Intent(context, LockActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(LockActivity.EXTRA_PACKAGE, "com.android.chrome")
+                }
+                context.startActivity(intent)
             }
         )
         PermissionCard(
@@ -147,7 +173,47 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
 }
 
 @Composable
-private fun PermissionCard(
+private fun DiagCard(
+    connectedAt: Long,
+    lastEventAt: Long,
+    eventCount: Int,
+    lastPackage: String,
+    onTestPinScreen: () -> Unit
+) {
+    val alive = connectedAt > 0L
+    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("ডায়াগনস্টিক — সার্ভিস পরীক্ষা", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("সার্ভিস আসলেই চলছে কি না এখানে দেখা যাবে।", fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                if (alive) "✓ সার্ভিস চালু হয়েছে — ${formatTime(connectedAt)}"
+                else "✗ সার্ভিস চালু হয়নি — কোনো heartbeat আসে নি",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (alive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("মোট ইভেন্ট: $eventCount", fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                if (lastEventAt > 0L) "শেষ ইভেন্ট: ${formatTime(lastEventAt)} — $lastPackage"
+                else "কোনো ইভেন্ট আসে নি",
+                fontSize = 15.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onTestPinScreen, modifier = Modifier.fillMaxWidth()) {
+                Text("PIN screen test koro", fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+private fun formatTime(millis: Long): String {
+    if (millis <= 0L) return "—"
+    return SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(millis))
+}
     title: String,
     description: String,
     granted: Boolean,
