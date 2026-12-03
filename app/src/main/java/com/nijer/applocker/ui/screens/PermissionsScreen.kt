@@ -214,6 +214,9 @@ private fun formatTime(millis: Long): String {
     if (millis <= 0L) return "—"
     return SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(millis))
 }
+
+@Composable
+private fun PermissionCard(
     title: String,
     description: String,
     granted: Boolean,
