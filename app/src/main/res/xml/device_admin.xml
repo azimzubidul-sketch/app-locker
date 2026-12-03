@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device Admin for uninstall protection ONLY.
+     No policies are requested: no force-lock, no wipe, no password rules.
+     Its only effect is that Android blocks normal uninstall while the admin
+     is active — the user must deactivate it from inside the app first. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+    </uses-policies>
+</device-admin>

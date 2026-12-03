@@ -1,0 +1,175 @@
+package com.nijer.applocker.ui.screens
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.nijer.applocker.admin.AdminHelper
+
+/**
+ * পারমিশন গাইড: লকার ঠিকমতো কাজ করতে যে ৪টি অনুমতি লাগে, প্রতিটার
+ * পাশে সরাসরি সিস্টেম সেটিংস খোলার বোতাম।
+ */
+@Composable
+fun PermissionsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var tick by remember { mutableStateOf(0) }
+
+    // সিস্টেম সেটিংস থেকে ফিরে এলে অবস্থা আবার দেখা (ON/OFF আপডেট)।
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    @Suppress("UNUSED_VARIABLE")
+    val refresh = tick // tick বদলালে নিচের check-গুলো আবার চলবে
+
+    val accessibilityOn = remember(tick) { isAccessibilityEnabled(context) }
+    val overlayOn = remember(tick) { Settings.canDrawOverlays(context) }
+    val batteryOk = remember(tick) { isIgnoringBatteryOptimizations(context) }
+    val adminOn = remember(tick) { AdminHelper.isAdminActive(context) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())
+    ) {
+        Text("পারমিশন", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "লকার ঠিকমতো কাজ করতে নিচের অনুমতিগুলো একে একে চালু করো।",
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        PermissionCard(
+            title = "১. Accessibility Service",
+            description = "কোন অ্যাপ খোলা হচ্ছে তা দেখার জন্য। এটা ছাড়া লক কাজ করবে না।",
+            granted = accessibilityOn,
+            buttonText = "Accessibility খোলো",
+            onClick = {
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        )
+        PermissionCard(
+            title = "২. অন্য অ্যাপের উপরে দেখানো",
+            description = "লক করা অ্যাপের উপরে পিনের স্ক্রিন দেখাতে লাগে।",
+            granted = overlayOn,
+            buttonText = "সেটিংস খোলো",
+            onClick = {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}")
+                )
+                context.startActivity(intent)
+            }
+        )
+        PermissionCard(
+            title = "৩. ব্যাটারি অপটিমাইজেশন বন্ধ",
+            description = "ফোন যাতে ব্যাটারি বাঁচাতে লকারকে বন্ধ করে না দেয়।",
+            granted = batteryOk,
+            buttonText = "সেটিংস খোলো",
+            onClick = {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}")
+                )
+                context.startActivity(intent)
+            }
+        )
+        PermissionCard(
+            title = "৪. Device Admin (আনইনস্টল সুরক্ষা)",
+            description = "চালু থাকলে পাসওয়ার্ড ছাড়া অ্যাপ আনইনস্টল করা যাবে না। সেটিংস স্ক্রিন থেকেও চালু করা যায়।",
+            granted = adminOn,
+            buttonText = "Device Admin খোলো",
+            onClick = {
+                // Device Admin চালু করতে Activity দরকার; এখানে Context থেকে খোলা হলে
+                // NEW_TASK ফ্ল্যাগ লাগে।
+                val activity = context as? android.app.Activity
+                if (activity != null) {
+                    activity.startActivityForResult(AdminHelper.requestAdminIntent(activity), 1001)
+                }
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text("ফিরে যাও", fontSize = 17.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "নোট: লক করা অ্যাপ খুলে পিন না দিলে অ্যাপ খুলবে না — এটাই স্বাভাবিক।",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun isAccessibilityEnabled(context: Context): Boolean {
+    val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+    val enabled = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_GENERIC)
+    return enabled.any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+}
+
+private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+    val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return pm.isIgnoringBatteryOptimizations(context.packageName)
+}
+
+@Composable
+private fun PermissionCard(
+    title: String,
+    description: String,
+    granted: Boolean,
+    buttonText: String,
+    onClick: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(description, fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                if (granted) "✓ চালু আছে" else "✗ এখনো চালু হয়নি",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                Text(buttonText, fontSize = 16.sp)
+            }
+        }
+    }
+}
