@@ -29,6 +29,16 @@ Android-এ **১০০% আনইনস্টল-প্রুফ অ্যা�
 
 **v1.1 ইনস্টল:** আগের v1.0 আনইনস্টল করে তারপর ইনস্টল করতে হবে (debug key আলাদা, পুরনোটার উপরে বসবে না)। তারপর পিন আবার বসাতে হবে।
 
+## কী কী আছে (v1.2 — foreground service সরানো)
+
+- **সমস্যা:** v1.1 ফোনে "Not working" দেখাচ্ছিল — সার্ভিস টগল ON থাকলেও কোনো heartbeat আসছিল না, অর্থাৎ সার্ভিস চালুই হচ্ছিল না।
+- **কারণ (সন্দেহ):** foreground service (`dataSync`) AccessibilityService-এর একই প্রসেসে চলত; FGS-এর ব্যর্থতায় পুরো প্রসেস মরে যেত। AccessibilityService-কে Android নিজেই বাঁচিয়ে রাখে, তাই FGS দরকার নেই — **পুরো সরিয়ে দেওয়া হয়েছে** (`LockerForegroundService.kt`, `BootReceiver.kt`, সংশ্লিষ্ট পারমিশন-সহ)।
+- **`onCreate()` কঠোর করা হয়েছে:** কোনো ভুল হলেও সার্ভিস মরবে না — DiagStore সবার আগে চালু হয়ে `created_at` লেখে।
+- **ডায়াগনস্টিক কার্ডে এখন ৩ লাইন:** (১) সেটিংসে চালু কি না, (২) সার্ভিস তৈরি হয়েছে কি না, (৩) সার্ভিস যুক্ত হয়েছে কি না + ইভেন্ট সংখ্যা।
+- লক লজিক, পিন সংরক্ষণ, আনইনস্টল প্রোটেকশন, অ্যাপের নামে কোনো বদল নেই।
+
+**v1.2 ইনস্টল:** আগের v1.1 আনইনস্টল করে তারপর ইনস্টল করতে হবে (debug key আলাদা)। তারপর পিন আবার বসাও, পারমিশন দাও, **ফোন একবার রিস্টার্ট দাও**, তারপর ডায়াগনস্টিক কার্ড দেখো।
+
 ## APK বানানো (GitHub Actions — ফোন দিয়েই করা যায়)
 
 1. এই ফোল্ডারের সব ফাইল GitHub-এ নতুন repo-তে আপলোড করো (যেমন সমবায় অ্যাপের সময় করা হয়েছিল)।
@@ -65,7 +75,7 @@ Android-এ **১০০% আনইনস্টল-প্রুফ অ্যা�
 - Kotlin + Jetpack Compose, Material3, minSdk 31 (Android 12), targetSdk 34।
 - Package: `com.nijer.applocker`। কোনো নেটওয়ার্ক, Firebase, Supabase, বিজ্ঞাপন লাইব্রেরি নেই।
 - `QUERY_ALL_PACKAGES` অনুমতি লাগে অ্যাপের তালিকা দেখাতে। Play Store-এ প্রকাশ করলে এর জন্য Play-তে ঘোষণা (declaration) দিতে হয় — এই v1 শুধু নিজের ফোনে APK ইনস্টলের জন্য।
-- Foreground service type `dataSync` — শুধু লকারকে ব্যাকগ্রাউন্ডে বাঁচিয়ে রাখার জন্য, কোনো ডেটা সিঙ্ক করে না।
+- Accessibility Service নিজেই সিস্টেমের সাথে বাঁধা থাকে — আলাদা foreground service নেই (v1.2-এ সরানো হয়েছে, কারণ FGS-ই সার্ভিস মারছিল বলে সন্দেহ)।
 - Device Admin XML-এ কোনো পলিসি চাওয়া হয়নি (force-lock / wipe নয়) — শুধু আনইনস্টল আটকানো।
 
 ## ফাইল গঠন
@@ -79,9 +89,8 @@ applocker/
 │   ├── data/PinStore.kt           # পিন হ্যাশ + লক তালিকা (encrypted)
 │   ├── data/LockManager.kt        # ৬০ সেকেন্ডের ছাড় (grace)
 │   ├── data/AppRepository.kt      # অ্যাপের তালিকা + ব্রাউজার চেনা
+│   ├── data/DiagStore.kt        # ডায়াগনস্টিক হার্টবিট (created/connected/event)
 │   ├── service/LockerAccessibilityService.kt
-│   ├── service/LockerForegroundService.kt
-│   ├── service/BootReceiver.kt
 │   ├── admin/LockerDeviceAdminReceiver.kt
 │   └── ui/                        # Theme, PinPad, AppIcon, ৫টি স্ক্রিন
 ├── app/src/main/res/xml/          # accessibility + device_admin কনফিগ

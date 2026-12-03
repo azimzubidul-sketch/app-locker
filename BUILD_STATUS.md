@@ -1,3 +1,43 @@
+# BUILD STATUS — অ্যাপ লকার v1.2 (foreground service সরানো)
+
+- **তারিখ:** 2026-12-03
+- **অ্যাপের নাম:** **ইশান তুমি কট** (অপরিবর্তিত) — প্যাকেজ একই (`com.nijer.applocker`)।
+- **সংস্করণ:** versionCode 3, versionName "1.2"
+- **অবস্থা:** ⏳ **(build চলছে — নিচে run নম্বর + APK তথ্য বসবে)**
+
+## v1.1-এর পর ফোনে যা দেখা গেল
+
+- v1.1 ইনস্টল করে Settings → Accessibility → Downloaded apps-এ "ইশান তুমি কট — **Not working. Tap for info.**" দেখায় — Android নিজেই বলছে সার্ভিস চালু থাকলেও চলছে না।
+- অ্যাপের ডায়াগনস্টিক কার্ডেও **কোনো heartbeat নেই ("চালু হয়নি")** — সার্ভিস `onServiceConnected`-এ পৌঁছায়ই না। টগল ON হয় ঠিকই, overlay + ব্যাটারি পারমিশন ON, পিন সেটআপ সম্পূর্ণ — তবুও ব্রাউজার পিন ছাড়াই খুলে যায়।
+
+## v1.2-এ যা বদলেছে (কেন FGS সরানো হলো)
+
+1. **Foreground service পুরো সরানো হয়েছে** — `LockerForegroundService.kt` ও `BootReceiver.kt` মুছে ফেলা, Manifest থেকে FGS + BootReceiver এন্ট্রি ও `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` / `RECEIVE_BOOT_COMPLETED` / `POST_NOTIFICATIONS` পারমিশন সরানো, `MainActivity` থেকে FGS চালু করার সব কল ও নোটিফিকেশন-পারমিশন চাওয়া সরানো।
+   - **কেন:** AccessibilityService-কে Android নিজেই বাঁচিয়ে রাখে, FGS লাগে না। FGS ছিল `dataSync` ধরনের আর AccessibilityService-এর **একই প্রসেসে** চলত — তাই FGS-এর যেকোনো ব্যর্থতা (ব্যাকগ্রাউন্ড-স্টার্ট বাধা, startForeground টাইমআউট, নোটিফিকেশন সমস্যা) পুরো প্রসেস মেরে ফেলত, সার্ভিস-সহ। এটাই "Not working"-এর প্রধান সন্দেহভাজন।
+2. **`LockerAccessibilityService.onCreate()` কঠোর করা হয়েছে** — পুরো body `try/catch(Throwable)`-এর ভেতরে; সবার আগে `DiagStore` (plain SharedPreferences) চালু করে `created_at` লেখে; তারপর `PinStore` আলাদা try/catch-এ — PinStore না খুললেও সার্ভিস বাঁচবে (`onAccessibilityEvent` আগেই `::pinStore.isInitialized` দিয়ে আটকায়)।
+3. **DiagStore-এ `created_at` যোগ** — `recordCreated()`; onCreate চললেই লেখা হয়।
+4. **ডায়াগনস্টিক কার্ডে এখন ৩ লাইন:** (১) সেটিংসে সার্ভিস চালু কি না, (২) সার্ভিস তৈরি হয়েছে কি না (onCreate + সময়), (৩) সার্ভিস যুক্ত হয়েছে কি না (connected heartbeat) + মোট ইভেন্ট + শেষ ইভেন্ট। "PIN screen test koro" বোতাম আগের মতোই আছে।
+5. **লক লজিক, পিন সংরক্ষণ, আনইনস্টল প্রোটেকশন, অ্যাপের নামে কোনো বদল নেই।** নতুন permission বা নেটওয়ার্ক কোড নেই।
+
+## ডায়াগনস্টিক কার্ড v1.2-এ কী বলবে
+
+- **১ নম্বর ✗ (সেটিংসে চালু না)** → Accessibility সেটিংসে গিয়ে টগল অন করো।
+- **২ নম্বর ✗ (সার্ভিস তৈরি হয়নি)** → সার্ভিস onCreate-এই মরছে — এটাই পরের fix-এর জায়গা।
+- **২ নম্বর ✓ কিন্তু ৩ নম্বর ✗** → সার্ভিস তৈরি হয় কিন্তু সিস্টেমের সাথে যুক্ত হচ্ছে না।
+- **৩ নম্বর ✓ + ইভেন্ট বাড়ছে, কিন্তু ব্রাউজার খুলে যায়** → সার্ভিস চলছে; লক করা অ্যাপের তালিকায় ওই ব্রাউজার নেই — তালিকা যাচাই করো।
+- **৩ নম্বর ✓ কিন্তু ইভেন্ট ০** → সার্ভিস যুক্ত হয়েছে, কিন্তু কোনো window-state ইভেন্ট পাচ্ছে না।
+
+## v1.2 ইনস্টলের নিয়ম (গুরুত্বপূর্ণ)
+
+- **আগে v1.1 আনইনস্টল করতে হবে** — নতুন debug APK আলাদা debug key দিয়ে সাইন করা, পুরনোটার উপরে বসবে না।
+- তারপর নতুন APK ইনস্টল → পিন আবার বসাও → পারমিশন দাও → **ফোন একবার রিস্টার্ট দাও** → Permissions স্ক্রিনে ডায়াগনস্টিক কার্ড দেখো → Chrome খুলে পরীক্ষা করো।
+
+## v1.2 Actions build-এর ইতিহাস
+
+- **Run — (pending)**
+
+---
+
 # BUILD STATUS — অ্যাপ লকার v1.1 (diagnostic)
 
 - **তারিখ:** 2026-12-03

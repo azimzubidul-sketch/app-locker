@@ -1,20 +1,13 @@
 package com.nijer.applocker
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nijer.applocker.data.AppRepository
 import com.nijer.applocker.data.PinStore
-import com.nijer.applocker.service.LockerForegroundService
 import com.nijer.applocker.ui.screens.ForgotPinScreen
 import com.nijer.applocker.ui.screens.MainScreen
 import com.nijer.applocker.ui.screens.PermissionsScreen
@@ -32,24 +25,11 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_START_FORGOT = "start_forgot"
     }
 
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { /* ফলাফল যাই হোক, লকার চলবে — নোটিফিকেশন শুধু না দেখাতে পারে */ }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pinStore = PinStore(applicationContext)
         val appRepository = AppRepository(applicationContext)
         val startForgot = intent.getBooleanExtra(EXTRA_START_FORGOT, false)
-
-        // Android 13+ : foreground service-এর নোটিফিকেশনের জন্য অনুমতি চাওয়া।
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
 
         setContent {
             AppLockerTheme {
@@ -62,7 +42,6 @@ class MainActivity : ComponentActivity() {
                 NavHost(navController = navController, startDestination = startDestination) {
                     composable("setup") {
                         SetupScreen(pinStore) {
-                            startLockerService()
                             navController.navigate("main") {
                                 popUpTo("setup") { inclusive = true }
                             }
@@ -97,15 +76,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (pinStore.isSetupDone) startLockerService()
-    }
-
-    private fun startLockerService() {
-        try {
-            startForegroundService(Intent(this, LockerForegroundService::class.java))
-        } catch (e: Exception) {
-            // ব্যাকগ্রাউন্ড সীমাবদ্ধতায় বাধা পেলে AccessibilityService চালু হলেই
-            // আবার চেষ্টা হবে; লক তখনও কাজ করবে।
-        }
+        // v1.2: foreground service আর নেই — AccessibilityService-কে Android
+        // নিজেই বাঁচিয়ে রাখে, তাই এখানে আর কোনো সার্ভিস চালু করা হয় না।
     }
 }

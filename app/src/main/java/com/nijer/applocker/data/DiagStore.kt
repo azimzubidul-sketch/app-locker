@@ -13,11 +13,16 @@ class DiagStore(context: Context) {
     private val prefs = context.getSharedPreferences("applocker_diag", Context.MODE_PRIVATE)
 
     companion object {
+        private const val KEY_CREATED_AT = "created_at"
         private const val KEY_CONNECTED_AT = "connected_at"
         private const val KEY_LAST_EVENT_AT = "last_event_at"
         private const val KEY_EVENT_COUNT = "event_count"
         private const val KEY_LAST_PACKAGE = "last_package"
     }
+
+    var createdAt: Long
+        get() = prefs.getLong(KEY_CREATED_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_CREATED_AT, value).apply()
 
     var connectedAt: Long
         get() = prefs.getLong(KEY_CONNECTED_AT, 0L)
@@ -34,6 +39,11 @@ class DiagStore(context: Context) {
     var lastPackage: String
         get() = prefs.getString(KEY_LAST_PACKAGE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_PACKAGE, value).apply()
+
+    /** সার্ভিসের onCreate চললে একবার ডাকা হয় — সার্ভিস তৈরি হয়েছে কি না তার প্রমাণ। */
+    fun recordCreated() {
+        createdAt = System.currentTimeMillis()
+    }
 
     /** সার্ভিস সিস্টেমের সাথে যুক্ত হলে একবার ডাকা হয়। */
     fun recordConnected() {

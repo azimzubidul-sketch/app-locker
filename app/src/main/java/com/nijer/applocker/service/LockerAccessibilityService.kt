@@ -20,25 +20,40 @@ class LockerAccessibilityService : AccessibilityService() {
 
     override fun onCreate() {
         super.onCreate()
-        pinStore = PinStore(applicationContext)
-        diagStore = DiagStore(applicationContext)
+        // v1.2: onCreate কখনোই throw করবে না — সার্ভিস মরে যাওয়া চলবে না।
+        // DiagStore সবার আগে (plain SharedPreferences, সবচেয়ে নিরাপদ),
+        // যাতে onCreate-এর প্রমাণ (created_at) সবসময় থাকে।
+        try {
+            try {
+                diagStore = DiagStore(applicationContext)
+                diagStore.recordCreated()
+            } catch (t: Throwable) {
+                // ডায়াগনস্টিক লেখা কখনোই সার্ভিসকে থামাবে না।
+            }
+            try {
+                pinStore = PinStore(applicationContext)
+            } catch (t: Throwable) {
+                // PinStore না খুললে লক কাজ করবে না, কিন্তু সার্ভিস বাঁচবে;
+                // onAccessibilityEvent ::pinStore.isInitialized দিয়ে আটকায়।
+            }
+        } catch (t: Throwable) {
+            // শেষ নিরাপত্তা: onCreate থেকে কোনো Throwable বেরোবে না।
+        }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         // ডায়াগনস্টিক হার্টবিট: সার্ভিস যে আসলেই যুক্ত হয়েছে তার প্রমাণ।
         try {
-            diagStore.recordConnected()
+            if (::diagStore.isInitialized) {
+                diagStore.recordConnected()
+            }
         } catch (e: Exception) {
             // ডায়াগনস্টিক লেখা কখনোই সার্ভিসকে থামাবে না।
         }
-        // লকার যাতে ব্যাকগ্রাউন্ডে মরে না যায়, foreground service চালু রাখা।
-        try {
-            startForegroundService(Intent(this, LockerForegroundService::class.java))
-        } catch (e: Exception) {
-            // Android 12+ ব্যাকগ্রাউন্ড সীমাবদ্ধতায় কখনো বাধা দিতে পারে;
-            // তখনও AccessibilityService নিজে চলতে থাকে, লক কাজ করবে।
-        }
+        // v1.2: foreground service আর নেই — AccessibilityService-কে Android
+        // নিজেই বাঁচিয়ে রাখে। FGS (dataSync, একই প্রসেসে) সার্ভিস মারার
+        // প্রধান সন্দেহভাজন ছিল বলে পুরো সরিয়ে দেওয়া হয়েছে।
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

@@ -67,6 +67,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
     val adminOn = remember(tick) { AdminHelper.isAdminActive(context) }
 
     // ডায়াগনস্টিক হার্টবিট (সার্ভিস চালু হলে/ইভেন্ট এলে লেখা হয়)।
+    val diagCreatedAt = remember(tick) { DiagStore(context).createdAt }
     val diagConnectedAt = remember(tick) { DiagStore(context).connectedAt }
     val diagLastEventAt = remember(tick) { DiagStore(context).lastEventAt }
     val diagEventCount = remember(tick) { DiagStore(context).eventCount }
@@ -93,6 +94,8 @@ fun PermissionsScreen(onBack: () -> Unit) {
             }
         )
         DiagCard(
+            settingsEnabled = accessibilityOn,
+            createdAt = diagCreatedAt,
             connectedAt = diagConnectedAt,
             lastEventAt = diagLastEventAt,
             eventCount = diagEventCount,
@@ -174,6 +177,8 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
 
 @Composable
 private fun DiagCard(
+    settingsEnabled: Boolean,
+    createdAt: Long,
     connectedAt: Long,
     lastEventAt: Long,
     eventCount: Int,
@@ -181,6 +186,7 @@ private fun DiagCard(
     onTestPinScreen: () -> Unit
 ) {
     val alive = connectedAt > 0L
+    val created = createdAt > 0L
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("ডায়াগনস্টিক — সার্ভিস পরীক্ষা", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -188,8 +194,24 @@ private fun DiagCard(
             Text("সার্ভিস আসলেই চলছে কি না এখানে দেখা যাবে।", fontSize = 15.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                if (alive) "✓ সার্ভিস চালু হয়েছে — ${formatTime(connectedAt)}"
-                else "✗ সার্ভিস চালু হয়নি — কোনো heartbeat আসে নি",
+                if (settingsEnabled) "১. সেটিংসে চালু: ✓ হ্যাঁ"
+                else "১. সেটিংসে চালু: ✗ না — Accessibility খোলো থেকে অন করো",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (settingsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                if (created) "২. সার্ভিস তৈরি হয়েছে: ✓ ${formatTime(createdAt)}"
+                else "২. সার্ভিস তৈরি হয়েছে: ✗ হয়নি — সার্ভিস onCreate-এই মরছে",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (created) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                if (alive) "৩. সার্ভিস যুক্ত হয়েছে: ✓ ${formatTime(connectedAt)}"
+                else "৩. সার্ভিস যুক্ত হয়েছে: ✗ হয়নি — কোনো heartbeat আসে নি",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (alive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
