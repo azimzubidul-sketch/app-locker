@@ -3,7 +3,10 @@
 - **তারিখ:** 2026-12-03
 - **অ্যাপের নাম:** **ইশান তুমি কট** (আগে ছিল "অ্যাপ লকার") — `strings.xml`-এ `app_name` বদলানো হয়েছে।
 - **সংস্করণ:** versionCode 2, versionName "1.1"
-- **অবস্থা:** ⏳ কোড তৈরি + static check পাস — GitHub Actions build চলছে/বাকি।
+- **অবস্থা:** ✅ **কম্পাইল সফল — APK তৈরি ও যাচাই করা হয়েছে।**
+- **APK (যাচাই করা):** `~/workspace/app-locker/app-debug.apk` — 58,638,743 bytes (~55.9 MB), SHA-256 `7251154773ea7460452de84a9408e0ea93f61930385f3598a0d09100305bd198`
+- **Release:** https://github.com/azimzubidul-sketch/app-locker/releases/tag/v0.1.1-debug
+- **যাচাই:** `file` → Android package (APK); ZIP integrity OK; AndroidManifest.xml আছে; package `com.nijer.applocker`; LockerAccessibilityService + BIND_ACCESSIBILITY_SERVICE + LockActivity + MainActivity ঘোষিত; 9টি dex ফাইল।
 
 ## v1.1-এ যা বদলেছে
 
@@ -29,7 +32,9 @@
 
 ## v1.1 Actions build-এর ইতিহাস
 
-- (এখানে লেখা হবে — build শেষে run নম্বর ও ফলাফল।)
+- **Run 47107100562 (ব্যর্থ, 4m36s):** আসল Kotlin কম্পাইল এরর — `PermissionsScreen.kt`-এ DiagCard বসাতে গিয়ে `PermissionCard`-এর declaration header (`@Composable private fun PermissionCard(`) মুছে গিয়েছিল, ফলে `Unresolved reference 'PermissionCard'` + syntax error।
+  - ঠিক করা: header ফিরিয়ে আনা; static check-এ brace/paren balance যোগ করা যাতে এই ধরনের edit-ভুল push-এর আগেই ধরা পড়ে।
+- **Run 47108133412 (✅ সফল, 1m27s):** `assembleDebug` সফল, artifact "apk" থেকে APK ডাউনলোড ও যাচাই করা হয়েছে। Release v0.1.1-debug তৈরি।
 
 ---
 
